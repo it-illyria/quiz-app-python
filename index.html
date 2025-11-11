@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Python Fundamentals Study App</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom Font and base styles */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #1a1a2e; /* Deep Indigo Background (Refined) */
+            color: #e0e6f0; /* Soft White Text */
+        }
+        /* Custom Button & Gradient Styles */
+        .btn-gradient {
+            background-image: linear-gradient(to right, #4aa2e8 0%, #00bcd4 100%);
+            transition: all 0.3s ease;
+        }
+        .btn-gradient:hover {
+            background-image: linear-gradient(to right, #00bcd4 0%, #4aa2e8 100%);
+            box-shadow: 0 4px 15px rgba(74, 162, 232, 0.4);
+        }
+        .btn-secondary {
+            background-color: #2c394b; /* Darker Slate for secondary actions */
+            border: 1px solid #4a5d7c;
+            transition: background-color 0.3s;
+        }
+        .btn-secondary:hover {
+            background-color: #3b4d63;
+        }
+
+        /* Flashcard Flip Animation */
+        .flashcard-container {
+            perspective: 1500px; /* Increased perspective for depth */
+            height: 450px; /* Taller card */
+        }
+        .flashcard {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            transition: transform 0.8s cubic-bezier(0.25, 0.8, 0.25, 1); /* Smoother transition */
+            transform-style: preserve-3d;
+        }
+        .flashcard.flipped {
+            transform: rotateY(180deg);
+        }
+        .flashcard-front, .flashcard-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 1rem; /* Softer edges */
+            padding: 2.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            overflow: auto;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+        .flashcard-front {
+            background-color: #2c394b; /* Card color (Dark Slate) */
+            border: 1px solid #4a5d7c;
+            color: #e0e6f0;
+        }
+        .flashcard-back {
+            background-color: #00bcd4; /* Accent color for the back (Cyan) */
+            color: #1a1a2e;
+            transform: rotateY(180deg);
+            border: 1px solid #0097a7;
+        }
+
+        /* Quiz Answer Feedback */
+        .correct {
+            background-color: #10b981 !important;
+            color: white !important;
+            border-color: #059669 !important;
+        }
+        .incorrect {
+            background-color: #ef4444 !important;
+            color: white !important;
+            border-color: #dc2626 !important;
+        }
+        .selected {
+            border: 3px solid #4aa2e8;
+            background-color: #3b4d63;
+        }
+        /* Style for keyboard key visualization */
+        .kbd {
+            background-color: #3b4d63;
+            border: 1px solid #4a5d7c;
+            color: #e0e6f0;
+            box-shadow: 0 2px 0 #2c394b;
+        }
+
+        /* Shake Animation for Incorrect Answers */
+        .shake {
+            animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
+            transform: translate3d(0, 0, 0);
+            backface-visibility: hidden;
+            perspective: 1000px;
+        }
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+
+        /* Code Snippet Styling */
+        .code-container {
+            background-color: #1f2838; /* Darker background for code block */
+            border-left: 4px solid #00bcd4; /* Accent border */
+            padding: 1rem;
+            margin: 1rem 0;
+            border-radius: 0.5rem;
+            max-height: 200px; /* Limit code block height */
+            overflow-y: auto;
+            font-family: monospace;
+            text-align: left;
+        }
+        .code-container code {
+            white-space: pre-wrap; /* Preserve formatting but wrap long lines */
+            font-size: 0.9rem;
+            line-height: 1.4;
+            color: #a7f3d0; /* Light green for code text */
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4 md:p-12 flex flex-col items-center">
+
+    <div class="max-w-4xl w-full bg-[#2c394b] shadow-2xl rounded-2xl p-6 md:p-10 border border-[#4a5d7c]">
+
+        <!-- Header and Mode Switch -->
+        <header class="text-center mb-10">
+            <h1 class="text-3xl md:text-5xl font-extrabold text-white mb-3 tracking-wide">Python Study Deck</h1>
+            <p class="text-gray-400 text-lg">Test your foundational knowledge with a Quiz or Flashcards.</p>
+            <div id="mode-selector" class="mt-6 flex flex-col sm:flex-row justify-center space-y-3 sm:space-y-0 sm:space-x-6">
+                <button onclick="App.setMode('quiz')" id="btn-quiz" class="px-8 py-3 rounded-xl font-bold transition duration-300 btn-gradient text-white shadow-xl focus:outline-none focus:ring-4 focus:ring-blue-500 focus:ring-opacity-50">Quiz Mode (30 Qs)</button>
+                <button onclick="App.setMode('flashcard')" id="btn-flashcard" class="px-8 py-3 rounded-xl font-bold transition duration-300 btn-secondary text-gray-200 shadow-md focus:outline-none focus:ring-4 focus:ring-gray-500 focus:ring-opacity-50">Flashcard Mode (150 Cards)</button>
+            </div>
+            <p id="flashcard-keys-hint" class="text-sm text-gray-500 mt-4 hidden">
+                Use <kbd class="kbd">←</kbd> / <kbd class="kbd">→</kbd> to navigate, <kbd class="kbd">Space</kbd> or click to flip.
+            </p>
+        </header>
+
+        <!-- Main Content Area -->
+        <div id="content-area" class="mt-8">
+            <!-- Initial content -->
+            <div class="text-center text-gray-400 p-8">
+                <p class="text-xl">Select a mode above to start studying!</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // Global App object for state management and methods
+        const App = {
+            state: {
+                mode: null, // 'quiz' or 'flashcard'
+                quiz: {
+                    currentQuestionIndex: 0,
+                    score: 0,
+                    answered: false,
+                    selectedAnswer: null,
+                    activeQuestions: [] // The 30 questions selected for the current quiz
+                },
+                flashcard: {
+                    currentCardIndex: 0,
+                    isFlipped: false,
+                    flashcards: [],     // The currently active/filtered set
+                    allCards: [],       // The complete, shuffled pool
+                    selectedTopic: 'All Topics' // State for filtering
+                }
+            },
+
+            uniqueTopics: [],
+
+            // --- DATA: Full Question Pool (150 Items) with high-density code snippets ---
+            questionPool: [
+                { id: 1, topic: "Intro & Syntax", question: "Which term describes Python's execution model?", options: ["Compiled", "Statically Typed", "Interpreted", "Assembly"], correct_answer: "Interpreted" },
+                { id: 2, topic: "Variables", question: "Which is NOT a valid Python variable name?", options: ["user_age", "Name25", "1st_place", "_total_score"], correct_answer: "1st_place" },
+                { id: 3, topic: "Conditions", question: "Keyword for a secondary condition in an 'if' structure?", options: ["else", "otherwise", "elif", "except"], correct_answer: "elif", code_snippet: "if x > 5:\n    print('High')\nelif x < 5:\n    print('Low')" },
+                { id: 4, topic: "Loops", question: "What is the output of this loop?", options: ["0, 1, 2, 3", "1, 2, 3, 4", "1, 2, 3", "0, 1, 2"], correct_answer: "0, 1, 2, 3", code_snippet: "for i in range(4):\n    print(i, end=', ')" },
+                { id: 5, topic: "Functions", question: "Keyword to define a user-created function?", options: ["function", "define", "func", "def"], correct_answer: "def" },
+                { id: 6, topic: "Built-in Funcs", question: "Function to return the number of items in a sequence?", options: ["count()", "size()", "len()", "number()"], correct_answer: "len()", code_snippet: "print(len([10, 20, 30]))" },
+                { id: 7, topic: "Lists", question: "Which is mutable and ordered?", options: ["Tuple", "String", "List", "Set"], correct_answer: "List" },
+                { id: 8, topic: "Tuples", question: "Defining characteristic making a Tuple safe as a dictionary key?", options: ["It is ordered", "It is immutable", "It uses parentheses", "It is faster than a list"], correct_answer: "It is immutable" },
+                { id: 9, topic: "Dictionaries", question: "Given the dict, what is the correct way to print the 'model'?", options: ["car['model']", "car.get(model)", "car(model)", "car.model"], correct_answer: "car['model']", code_snippet: "car = {\n  \"brand\": \"Ford\",\n  \"model\": \"Mustang\"\n}" },
+                { id: 10, topic: "Strings", question: "Function of the string method `strip()`?", options: ["Converts to lowercase", "Removes internal spaces", "Removes leading and trailing whitespace", "Splits the string into a list"], correct_answer: "Removes leading and trailing whitespace", code_snippet: "s = \"\\n hello world \\t\"\nprint(s.strip())" },
+                { id: 11, topic: "Conditions", question: "Logical operator true ONLY if both operands are true?", options: ["or", "not", "equal", "and"], correct_answer: "and", code_snippet: "print(5 > 3 and 10 < 20)" },
+                { id: 12, topic: "Loops", question: "Which keyword will cause the loop to skip printing '3'?", options: ["break", "pass", "continue", "exit"], correct_answer: "continue", code_snippet: "for i in range(5):\n    if i == 3:\n        continue\n    print(i)" },
+                { id: 13, topic: "Functions", question: "Statement used to send a computed value back from a function?", options: ["print", "output", "return", "pass"], correct_answer: "return", code_snippet: "def get_value():\n    return 42" },
+                { id: 14, topic: "Built-in Funcs", question: "What is the output of `sum([5, 10, 15])`?", options: ["30", "3", "30.0", "Error"], correct_answer: "30", code_snippet: "print(sum([5, 10, 15]))" },
+                { id: 15, topic: "Lists", question: "List method to add a single new element to the end?", options: ["insert()", "add()", "extend()", "append()"], correct_answer: "append()", code_snippet: "my_list = [1]\nmy_list.append(2)" },
+                { id: 16, topic: "Tuples", question: "Missing syntax element in `single = ('item')` to make it a tuple?", options: ["A comma after the item: `('item',)`", "Square brackets instead of parentheses", "The `tuple()` keyword", "A colon after the item"], correct_answer: "A comma after the item: `('item',)`", code_snippet: "my_tuple = ('item',)\nprint(type(my_tuple))" },
+                { id: 17, topic: "Sets", question: "Crucial property enforced by a Python Set?", options: ["They must be strings", "They must be unique", "They must be ordered", "They must be mutable"], correct_answer: "They must be unique", code_snippet: "my_set = set([1, 2, 2, 3])\nprint(my_set)" },
+                { id: 18, topic: "Intro & Syntax", question: "Why are `age` and `Age` treated as different variables in Python?", options: ["Python is dynamically typed", "Python is case-sensitive", "Python requires explicit typing", "The second is a global variable"], correct_answer: "Python is case-sensitive" },
+                { id: 19, topic: "Conditions", question: "Which operator means 'is NOT equal to'?", options: ["!=", "<>", "==", "<=>"], correct_answer: "!=", code_snippet: "print(5 != 10)" },
+                { id: 20, topic: "Loops", question: "Loop control statement used as a placeholder (does nothing)?", options: ["break", "continue", "pass", "exit"], correct_answer: "pass", code_snippet: "if condition:\n    pass # Placeholder code block" },
+                { id: 21, topic: "Functions", question: "Value a function implicitly returns if no `return` statement is reached?", options: ["0", "True", "None", "An empty string \"\""], correct_answer: "None", code_snippet: "def no_return():\n    print('Hello')\nprint(no_return())" },
+                { id: 22, topic: "Built-in Funcs", question: "Function that returns the largest item from a sequence?", options: ["highest()", "max()", "top()", "largest()"], correct_answer: "max()", code_snippet: "print(max(3, 10, 5))" },
+                { id: 23, topic: "Lists", question: "What will `my_list[2]` return?", options: ["'banana'", "'cherry'", "'date'", "'apple'"], correct_answer: "'cherry'", code_snippet: "my_list = ['apple', 'banana', 'cherry', 'date']\nprint(my_list[2])" },
+                { id: 24, topic: "Sets", question: "Set method to remove an element without raising an error if not present?", options: ["remove()", "pop()", "delete()", "discard()"], correct_answer: "discard()", code_snippet: "my_set = {1, 2}\nmy_set.discard(3) # No error" },
+                { id: 25, topic: "Dictionaries", question: "What is the value of `profile['city']` after this code runs?", options: ["'Chicago'", "'New York'", "Error", "None"], correct_answer: "'New York'", code_snippet: "profile = {'city': 'Chicago'}\nprofile['city'] = 'New York'\nprint(profile['city'])" },
+                { id: 26, topic: "Operators", question: "Result of the exponentiation operation: 3 ** 2?", options: ["5", "6", "9", "1"], correct_answer: "9", code_snippet: "print(3 ** 2)" },
+                { id: 27, topic: "Loops", question: "A `while` loop runs as long as its condition remains:", options: ["False", "None", "True", "Undefined"], correct_answer: "True" },
+                { id: 28, topic: "Functions", question: "Key benefit of functions related to **maintainability**?", options: ["They allow global variable usage", "Code updates only need to be done in one central place", "They make code run faster", "They simplify error logging"], correct_answer: "Code updates only need to be done in one central place" },
+                { id: 29, topic: "Strings", question: "Output of the slice `text[2:5]` if `text = \"PROGRAMMING\"`?", options: ["OGR", "OGRA", "ROG", "RAM"], correct_answer: "OGR", code_snippet: "text = \"PROGRAMMING\"\nprint(text[2:5])" },
+                { id: 30, topic: "Conditions", question: "Which keyword should replace `# KEYWORD HERE`?", options: ["finally", "default", "else", "except"], correct_answer: "else", code_snippet: "a = 5\nif a > 10:\n    print('A')\n# KEYWORD HERE:\n    print('Not A')" },
+                { id: 31, topic: "Operators", question: "What is the floor division operator in Python?", options: ["/", "//", "%", "^"], correct_answer: "//", code_snippet: "print(10 // 3)" },
+                { id: 32, topic: "Strings", question: "What does the `startswith()` method return?", options: ["The starting character", "True or False", "The starting index", "A substring"], correct_answer: "True or False", code_snippet: "s = \"Python\"\nprint(s.startswith('P'))" },
+                { id: 33, topic: "Lists", question: "Method used to remove and return the last item of a list?", options: ["remove()", "discard()", "pop()", "delete()"], correct_answer: "pop()", code_snippet: "my_list = [1, 2, 3]\nlast = my_list.pop()\nprint(last)" },
+                { id: 34, topic: "Tuples", question: "Can you change an element inside a tuple?", options: ["Yes, using the `update()` method", "Yes, using slicing", "No, because they are immutable", "Only if the element is a string"], correct_answer: "No, because they are immutable" },
+                { id: 35, topic: "Sets", question: "What symbol is used to create an empty set?", options: ["{}", "[]", "set()", "()"], correct_answer: "set()", code_snippet: "empty_set = set()\nprint(type(empty_set))" },
+                { id: 36, topic: "Dictionaries", question: "Which mutable type will raise a TypeError if used as a dictionary key?", options: ["String", "Tuple", "List", "Integer"], correct_answer: "List" },
+                { id: 37, topic: "Loops", question: "What keyword sends execution back to the beginning of the loop for the next iteration?", options: ["break", "continue", "pass", "return"], correct_answer: "continue" },
+                { id: 38, topic: "Functions", question: "Arguments given a default value in the function definition are called what?", options: ["Positional arguments", "Keyword arguments", "Mandatory arguments", "Default arguments"], correct_answer: "Default arguments", code_snippet: "def greet(name, msg='Hello'):\n    print(msg, name)" },
+                { id: 39, topic: "Built-in Funcs", question: "Which function converts a value into a floating-point number?", options: ["int()", "str()", "float()", "convert()"], correct_answer: "float()", code_snippet: "print(float(5))" },
+                { id: 40, topic: "Intro & Syntax", question: "Which file extension is commonly used for Python source code?", options: [".pyt", ".p", ".py", ".ph"], correct_answer: ".py" },
+                { id: 41, topic: "Variables", question: "What does Python use to indicate a block of code (like inside an 'if' statement or loop)?", options: ["Curly braces {}", "Parentheses ()", "Semicolons ;", "Indentation (whitespace)"], correct_answer: "Indentation (whitespace)" },
+                { id: 42, topic: "Conditions", question: "The comparison operator for 'less than or equal to' is:", options: ["=<", "<=", "!<", "=>"], correct_answer: "<=", code_snippet: "print(5 <= 5)" },
+                { id: 43, topic: "Loops", question: "What is the output of this code?", options: ["4", "5", "1, 2, 3, 4", "Error"], correct_answer: "5", code_snippet: "count = 0\nwhile count < 5:\n    count += 1\nprint(count)" },
+                { id: 44, topic: "Strings", question: "How do you check if a string contains only numeric digits?", options: ["isnumeric()", "isdecimal()", "isdigit()", "All of the above"], correct_answer: "All of the above", code_snippet: "s = \"123\"\nprint(s.isdigit())" },
+                { id: 45, topic: "Lists", question: "Method to reverse the order of elements in a list in place?", options: ["sort(reverse=True)", "flip()", "reverse()", "reorder()"], correct_answer: "reverse()", code_snippet: "my_list = [1, 2]\nmy_list.reverse()" },
+                { id: 46, topic: "Tuples", question: "What is 'tuple unpacking'?", options: ["Converting a tuple to a list", "Assigning tuple elements to separate variables", "Adding an element to a tuple", "Removing elements from a tuple"], correct_answer: "Assigning tuple elements to separate variables", code_snippet: "x, y = (10, 20)\nprint(x)" },
+                { id: 47, topic: "Sets", question: "What is the result of `set_A.intersection(set_B)`?", options: ["All elements in both sets", "Elements present in both sets", "Elements in A but not B", "Elements in B but not A"], correct_answer: "Elements present in both sets", code_snippet: "s1 = {1, 2, 3}\ns2 = {3, 4, 5}\nprint(s1.intersection(s2))" },
+                { id: 48, topic: "Dictionaries", question: "Method to get a list of all keys in a dictionary?", options: ["get_keys()", "values()", "items()", "keys()"], correct_answer: "keys()", code_snippet: "d = {'a': 1}\nprint(list(d.keys()))" },
+                { id: 49, topic: "Functions", question: "What is a 'docstring' in Python?", options: ["A comment inside the function", "A single-line function definition", "A string literal used for documentation", "The return value type"], correct_answer: "A string literal used for documentation" },
+                { id: 50, topic: "Built-in Funcs", question: "Which function is primarily used to get user input from the console?", options: ["read()", "prompt()", "console()", "input()"], correct_answer: "input()", code_snippet: "name = input(\"Your name: \")" },
+                { id: 51, topic: "Operators", question: "Operator used for comparing object identity (same memory location)?", options: ["==", "===", "is", "equal_to"], correct_answer: "is", code_snippet: "a = [1]; b = [1]\nprint(a is b)" },
+                { id: 52, topic: "Intro & Syntax", question: "Which is the correct way to add a comment in Python?", options: ["// comment", "# comment", "/* comment */", "-- comment"], correct_answer: "# comment", code_snippet: "# This is a comment line" },
+                { id: 53, topic: "Variables", question: "What type of typing is Python known for, where type checking happens at runtime?", options: ["Static", "Explicit", "Dynamic", "Strict"], correct_answer: "Dynamic" },
+                { id: 54, topic: "Conditions", question: "The logical operator `not` performs what action?", options: ["Conjunction", "Disjunction", "Negation (reverses result)", "Exclusive OR"], correct_answer: "Negation (reverses result)", code_snippet: "print(not (5 > 10))" },
+                { id: 55, topic: "Loops", question: "If a `while` loop condition is initially false, how many times will the loop body execute?", options: ["Once", "Zero times", "Infinitely", "At least once"], correct_answer: "Zero times" },
+                { id: 56, topic: "Functions", question: "A function parameter that allows a variable number of positional arguments is denoted by:", options: ["**kwargs", "*args", "pass", "yield"], correct_answer: "*args", code_snippet: "def func(*args):\n    print(args[0])" },
+                { id: 57, topic: "Strings", question: "What method joins a list of strings into a single string using a separator?", options: ["merge()", "join()", "concatenate()", "combine()"], correct_answer: "join()", code_snippet: "words = ['A', 'B']\nprint(\"-\".join(words))" },
+                { id: 58, topic: "Lists", question: "What is the output of this code?", options: ["['a', 'c', 'd']", "['a', 'b', 'c', 'd']", "['a', 'c']", "Error"], correct_answer: "['a', 'c', 'd']", code_snippet: "my_list = ['a', 'b', 'c', 'd']\ndel my_list[1]\nprint(my_list)" },
+                { id: 59, topic: "Dictionaries", question: "Method to get the value for a key, providing a default if the key is not found?", options: ["fetch()", "lookup()", "get()", "retrieve()"], correct_answer: "get()", code_snippet: "d = {'a': 1}\nprint(d.get('b', 0))" },
+                { id: 60, topic: "Built-in Funcs", question: "Which function rounds a number to the nearest integer?", options: ["floor()", "ceiling()", "round()", "approx()"], correct_answer: "round()", code_snippet: "print(round(3.7))" },
+                { id: 61, topic: "Data Types", question: "What is the data type for the value `True` in Python?", options: ["String", "Integer", "Boolean", "NoneType"], correct_answer: "Boolean" },
+                { id: 62, topic: "Loops", question: "What is an 'infinite loop'?", options: ["A loop that runs once", "A loop that uses `range()`", "A loop that never terminates", "A loop that requires a nested loop"], correct_answer: "A loop that never terminates", code_snippet: "while True:\n    # Code runs forever\n    pass" },
+                { id: 63, topic: "Conditions", question: "Which operator checks if a value is present in a sequence (like a list)?", options: ["exists", "in", "contains", "has"], correct_answer: "in", code_snippet: "print('apple' in ['apple', 'banana'])" },
+                { id: 64, topic: "Functions", question: "What is the scope of a variable defined inside a function?", options: ["Global scope", "Module scope", "Local scope", "Class scope"], correct_answer: "Local scope" },
+                { id: 65, topic: "Strings", question: "How are multi-line strings defined in Python?", options: ["Using backslashes (\\)", "Using single quotes ''", "Using triple quotes (''' or \"\"\")", "It is not possible"], correct_answer: "Using triple quotes (''' or \"\"\")", code_snippet: "text = \"\"\"Line 1\nLine 2\"\"\"" },
+                { id: 66, topic: "Lists", question: "What is list slicing used for?", options: ["Adding elements", "Removing elements", "Extracting a subset of elements", "Changing the list type"], correct_answer: "Extracting a subset of elements" },
+                { id: 67, topic: "Tuples", question: "The `count()` method on a tuple returns:", options: ["The number of unique elements", "The number of times a specified value appears", "The total length of the tuple", "The index of the first occurrence"], correct_answer: "The number of times a specified value appears", code_snippet: "t = (1, 2, 1)\nprint(t.count(1))" },
+                { id: 68, topic: "Sets", question: "The `union()` operation on two sets returns:", options: ["Elements common to both", "All elements from both sets", "Elements only in the first set", "The elements that are different"], correct_answer: "All elements from both sets" },
+                { id: 69, topic: "Dictionaries", question: "Why must dictionary keys be immutable?", options: ["To ensure order", "To prevent key deletion", "For efficient hashing and retrieval", "Because they cannot be strings"], correct_answer: "For efficient hashing and retrieval" },
+                { id: 70, topic: "Built-in Funcs", question: "Which function converts a value into a string?", options: ["int()", "float()", "text()", "str()"], correct_answer: "str()", code_snippet: "print(str(123))" },
+                { id: 71, topic: "Operators", question: "What is the remainder of the division 10 % 3?", options: ["3", "1", "0", "3.33"], correct_answer: "1", code_snippet: "print(10 % 3)" },
+                { id: 72, topic: "Intro & Syntax", question: "What is PEP 8?", options: ["A Python version", "A standard library", "The style guide for Python code", "A function name"], correct_answer: "The style guide for Python code" },
+                { id: 73, topic: "Variables", question: "To declare a constant (by convention) in Python, you use:", options: ["const keyword", "final keyword", "ALL_CAPS variable naming", "The keyword `global`"], correct_answer: "ALL_CAPS variable naming" },
+                { id: 74, topic: "Conditions", question: "What is a 'nested if' statement?", options: ["An 'if' inside a loop", "An 'if' without an 'else'", "An 'if' statement inside another 'if' or 'elif'", "An 'if' followed by a `pass`"], correct_answer: "An 'if' statement inside another 'if' or 'elif'", code_snippet: "if x > 0:\n    if y > 0:\n        print('Both pos')" },
+                { id: 75, topic: "Loops", question: "What is the output of this loop?", options: ["10", "11", "0", "Error"], correct_answer: "10", code_snippet: "i = 0\nwhile True:\n    i += 1\n    if i == 10:\n        break\nprint(i)" },
+                { id: 76, topic: "Functions", question: "What does the `global` keyword allow you to do inside a function?", options: ["Define a new global variable", "Read a global variable", "Modify a global variable", "Prevent variable modification"], correct_answer: "Modify a global variable", code_snippet: "count = 0\ndef inc():\n    global count\n    count += 1" },
+                { id: 77, topic: "Strings", question: "What is the output of `text.split()`?", options: ["['hello', 'world']", "['hello world']", "Error", "['h', 'e', 'l', 'l', 'o']"], correct_answer: "['hello', 'world']", code_snippet: "text = \"hello world\"\nprint(text.split())" },
+                { id: 78, topic: "Lists", question: "The `insert()` method requires which two arguments?", options: ["Element and index", "Index and element", "Element and length", "Index and length"], correct_answer: "Index and element", code_snippet: "my_list = ['a', 'c']\nmy_list.insert(1, 'b')" },
+                { id: 79, topic: "Tuples", question: "The primary way to 'modify' a tuple is to:", options: ["Use `tuple.set_item()`", "Convert it to a list, modify, then convert back", "Assign a new value to an index", "Delete an element"], correct_answer: "Convert it to a list, modify, then convert back" },
+                { id: 80, topic: "Sets", question: "What happens if you try to add a duplicate item to a set?", options: ["An error is raised", "The original item is removed", "The set ignores the new item", "The set becomes a list"], correct_answer: "The set ignores the new item", code_snippet: "my_set = {1, 2}\nmy_set.add(2)\nprint(my_set)" },
+                { id: 81, topic: "Dictionaries", question: "What method is used to remove a specific key-value pair from a dictionary?", options: ["del dictionary[key]", "dictionary.popitem(key)", "dictionary.remove(key)", "dictionary.discard(key)"], correct_answer: "del dictionary[key]", code_snippet: "d = {'a': 1}\ndel d['a']" },
+                { id: 82, topic: "Built-in Funcs", question: "What function gets the number of key-value pairs in a dictionary?", options: ["size()", "count()", "len()", "items()"], correct_answer: "len()", code_snippet: "print(len({'x': 1, 'y': 2}))" },
+                { id: 83, topic: "Operators", question: "Which operator is the augmented assignment for addition (`x = x + 5`)?", options: ["x ++ 5", "x += 5", "x => 5", "x || 5"], correct_answer: "x += 5", code_snippet: "x = 1\nx += 5\nprint(x)" },
+                { id: 84, topic: "Intro & Syntax", question: "What does Python's philosophy emphasize?", options: ["Speed and complexity", "Code golf and brevity", "Readability and simplicity", "Mandatory semicolons"], correct_answer: "Readability and simplicity" },
+                { id: 85, topic: "Variables", question: "What is an F-string (formatted string literal)?", options: ["A string that is a file path", "A string used in a loop", "A way to embed expressions inside string literals", "A fixed-length string"], correct_answer: "A way to embed expressions inside string literals", code_snippet: "name = \"Alice\"\nprint(f'Hello, {name}')" },
+                { id: 86, topic: "Conditions", question: "What truth value will this expression return?", options: ["True", "False", "None", "Error"], correct_answer: "True", code_snippet: "a = 15\nb = 10\nprint(a > b and a == 15)" },
+                { id: 87, topic: "Loops", question: "A common use case for a nested loop is:", options: ["Conditional checking", "Printing a single list", "Iterating over multi-dimensional structures (like grids)", "Defining functions"], correct_answer: "Iterating over multi-dimensional structures (like grids)", code_snippet: "for row in matrix:\n    for val in row:\n        print(val)" },
+                { id: 88, topic: "Functions", question: "What does the acronym 'DRY' (associated with functions) stand for?", options: ["Don't Remember Yield", "Don't Repeat Yourself", "Do Run Quickly", "Data Resolution Yield"], correct_answer: "Don't Repeat Yourself" },
+                { id: 89, topic: "Strings", question: "What is string concatenation?", options: ["Slicing two strings", "Reversing a string", "Joining two or more strings together", "Converting to uppercase"], correct_answer: "Joining two or more strings together", code_snippet: "s1 = \"A\"\ns2 = \"B\"\nprint(s1 + s2)" },
+                { id: 90, topic: "Lists", question: "What is the result of this list comprehension?", options: ["[2, 4, 6]", "[1, 2, 3]", "[4, 6, 8]", "[3, 5, 7]"], correct_answer: "[2, 4, 6]", code_snippet: "nums = [1, 2, 3]\ndoubled = [n * 2 for n in nums]\nprint(doubled)" },
+                { id: 91, topic: "Tuples", question: "To check if an element exists in a tuple, which operator is used?", options: ["has", "exists", "in", "contains"], correct_answer: "in" },
+                { id: 92, topic: "Sets", question: "Which set operation returns all elements that are in one set or the other, but not both?", options: ["union()", "intersection()", "difference()", "symmetric_difference()"], correct_answer: "symmetric_difference()", code_snippet: "s1 = {1, 2}\ns2 = {2, 3}\nprint(s1.symmetric_difference(s2))" },
+                { id: 93, topic: "Dictionaries", question: "What does the `items()` method return?", options: ["A list of keys", "A list of values", "A view object of key-value tuples", "The total count of items"], correct_answer: "A view object of key-value tuples", code_snippet: "d = {'a': 1}\nfor k, v in d.items():\n    print(k, v)" },
+                { id: 94, topic: "Built-in Funcs", question: "Which function converts a value into an integer?", options: ["float()", "str()", "int()", "convert_to_int()"], correct_answer: "int()", code_snippet: "print(int('10'))" },
+                { id: 95, topic: "Data Types", question: "What data type is typically used to store a long sequence of characters?", options: ["List", "Integer", "Boolean", "String"], correct_answer: "String" },
+                { id: 96, topic: "Loops", question: "What happens to the loop counter in a `for` loop if `continue` is executed?", options: ["It resets to zero", "It remains the same", "It immediately moves to the next item/value", "The loop terminates"], correct_answer: "It immediately moves to the next item/value" },
+                { id: 97, topic: "Conditions", question: "The comparison operator for 'greater than or equal to' is:", options: ["=<", "<=", "!>", ">="], correct_answer: ">=", code_snippet: "print(10 >= 10)" },
+                { id: 98, topic: "Functions", question: "What is a lambda function?", options: ["A complex function definition", "A small, anonymous function", "A function that uses the `yield` keyword", "A function used for file I/O"], correct_answer: "A small, anonymous function", code_snippet: "add = lambda x, y: x + y\nprint(add(2, 3))" },
+                { id: 99, topic: "Strings", question: "What is the output of `s.upper()`?", options: ["HELLO", "Hello", "hello", "Error"], correct_answer: "HELLO", code_snippet: "s = \"hello\"\nprint(s.upper())" },
+                { id: 100, topic: "Lists", question: "Method to add elements from one list to the end of another list?", options: ["append()", "insert()", "extend()", "add()"], correct_answer: "extend()", code_snippet: "l1 = [1]; l2 = [2, 3]\nl1.extend(l2)\nprint(l1)" },
+                { id: 101, topic: "Operators", question: "What is the logical equivalent of `not (A and B)`?", options: ["not A and B", "not A or not B", "A or not B", "A and not B"], correct_answer: "not A or not B" },
+                { id: 102, topic: "Intro & Syntax", question: "The term for code that is easy to read and understand is:", options: ["Optimized", "Verbose", "Declarative", "Readable"], correct_answer: "Readable" },
+                { id: 103, topic: "Variables", question: "Which is a best practice for naming variables?", options: ["Starting with a number", "Using all lowercase and underscores (snake_case)", "Using single letters only", "Using reserved keywords"], correct_answer: "Using all lowercase and underscores (snake_case)" },
+                { id: 104, topic: "Conditions", question: "In Python, what is the value of `bool(0)`?", options: ["True", "False", "None", "0"], correct_answer: "False", code_snippet: "x = 0\nif not x:\n    print('Falsey')" },
+                { id: 105, topic: "Loops", question: "What is the maximum index returned by a loop iterating through `range(5)`?", options: ["5", "4", "6", "0"], correct_answer: "4" },
+                { id: 106, topic: "Functions", question: "A function parameter that accepts a variable number of keyword arguments is denoted by:", options: ["*args", "**kwargs", "pass", "yield"], correct_answer: "**kwargs", code_snippet: "def profile(**kwargs):\n    print(kwargs['name'])" },
+                { id: 107, topic: "Strings", question: "Method to find the starting index of a substring?", options: ["index()", "find()", "search()", "locate()"], correct_answer: "find()", code_snippet: "s = \"python\"\nprint(s.find('o'))" },
+                { id: 108, topic: "Lists", question: "Which list method is used to sort the list *in place*?", options: ["sorted()", "order()", "arrange()", "sort()"], correct_answer: "sort()", code_snippet: "my_list = [3, 1, 2]\nmy_list.sort()" },
+                { id: 109, topic: "Tuples", question: "If you want to return multiple values from a function, how are they implicitly returned?", options: ["As a list", "As a set", "As a tuple", "As a dictionary"], correct_answer: "As a tuple" },
+                { id: 110, topic: "Sets", question: "How do you add a single item to a set?", options: ["set.append()", "set.insert()", "set.add()", "set.union()"], correct_answer: "set.add()", code_snippet: "my_set = {1}\nmy_set.add(2)" },
+                { id: 111, topic: "Dictionaries", question: "What is the length of this dictionary?", options: ["3", "6", "1", "Error"], correct_answer: "3", code_snippet: "info = {'name': 'A', 'age': 30, 'city': 'B'}\nprint(len(info))" },
+                { id: 112, topic: "Built-in Funcs", question: "Which function returns a list of indices and values from an iterable?", options: ["list()", "zip()", "enumerate()", "iter()"], correct_answer: "enumerate()", code_snippet: "for i, x in enumerate(['a', 'b']):\n    print(i)" },
+                { id: 113, topic: "Operators", question: "What is the correct logical negation of `x > 5`?", options: ["x < 5", "x != 5", "x <= 5", "x is not 5"], correct_answer: "x <= 5" },
+                { id: 114, topic: "Intro & Syntax", question: "What is an IDE?", options: ["Internet Data Engine", "Integrated Development Environment", "Internal Debugging Emulator", "Interactive Data Exchange"], correct_answer: "Integrated Development Environment" },
+                { id: 115, topic: "Variables", question: "What is type casting?", options: ["Assigning a variable", "Converting a value from one data type to another", "Checking variable type", "Creating a new data type"], correct_answer: "Converting a value from one data type to another", code_snippet: "age_str = '25'\nage_int = int(age_str)" },
+                { id: 116, topic: "Conditions", question: "Which comparison operator is used for equality?", options: ["=", "===", "==", "!="], correct_answer: "==" },
+                { id: 117, topic: "Loops", question: "The code block inside a loop is often referred to as the loop:", options: ["Head", "Body", "Condition", "Footer"], correct_answer: "Body" },
+                { id: 118, topic: "Functions", question: "A function that calls itself is called a ______ function.", options: ["Global", "Anonymous", "Recursive", "Lambda"], correct_answer: "Recursive" },
+                { id: 119, topic: "Strings", question: "What is the output of `s.isalpha()`?", options: ["True", "False", "Error", "None"], correct_answer: "True", code_snippet: "s = \"Python\"\nprint(s.isalpha())" },
+                { id: 120, topic: "Lists", question: "To remove the first occurrence of a specific value ('apple') from a list, you use:", options: ["pop('apple')", "discard('apple')", "delete('apple')", "remove('apple')"], correct_answer: "remove('apple')", code_snippet: "l = ['a', 'b', 'a']\nl.remove('a')" },
+                { id: 121, topic: "Operators", question: "What is the result of `5 * 2 + 1` (respecting Python's order of operations) is:", options: ["12", "11", "7", "15"], correct_answer: "11", code_snippet: "print(5 * 2 + 1)" },
+                { id: 122, topic: "Intro & Syntax", question: "What is the primary characteristic of an interpreted language?", options: ["Code must be fully compiled before execution", "Code is executed line by line via an interpreter", "Type checking is done before runtime", "It runs directly on the hardware"], correct_answer: "Code is executed line by line via an interpreter" },
+                { id: 123, topic: "Variables", question: "What does the `type()` function return?", options: ["The value of the variable", "The memory address", "The data type of the object", "The variable's name"], correct_answer: "The data type of the object", code_snippet: "x = 5.0\nprint(type(x))" },
+                { id: 124, topic: "Conditions", question: "What truth value does an empty string `\"\"` evaluate to in a boolean context?", options: ["True", "False", "None", "Undefined"], correct_answer: "False" },
+                { id: 125, topic: "Loops", question: "What does the `else` block attached to a `for` loop execute?", options: ["When the loop condition is false", "When the loop terminates *without* a `break`", "When the loop encounters an error", "Every time an iteration finishes"], correct_answer: "When the loop terminates *without* a `break`" },
+                { id: 126, topic: "Functions", question: "What is a 'side effect' in a function?", options: ["The value returned by the function", "Any change to the state outside the function's local scope", "An error that stops execution", "A nested function call"], correct_answer: "Any change to the state outside the function's local scope" },
+                { id: 127, topic: "Strings", question: "What does the method `zfill(width)` do?", options: ["Removes zeros", "Pads the string with zeros on the right", "Pads the string with zeros on the left to reach the specified width", "Converts the string to an integer"], correct_answer: "Pads the string with zeros on the left to reach the specified width", code_snippet: "s = \"42\"\nprint(s.zfill(5))" },
+                { id: 128, topic: "Lists", question: "To get a *new* sorted list without modifying the original, use:", options: ["list.sort()", "new_list = list.sorted()", "new_list = sorted(list)", "list.order_by()"], correct_answer: "new_list = sorted(list)", code_snippet: "original = [3, 1]\nsorted_list = sorted(original)" },
+                { id: 129, topic: "Tuples", question: "When defining a tuple with multiple items, what are the enclosing symbols?", options: ["Square brackets `[]`", "Curly braces `{}`", "Parentheses `()`", "Angle brackets `<>`"], correct_answer: "Parentheses `()`" },
+                { id: 130, topic: "Sets", question: "How can you create a Set from a List?", options: ["list.to_set()", "set(list)", "list.as_set()", "cast(list, set)"], correct_answer: "set(list)", code_snippet: "my_set = set([1, 2])" },
+                { id: 131, topic: "Dictionaries", question: "What is the result of this dictionary comprehension?", options: ["{'a': 1, 'b': 2}", "{'A': 1, 'B': 2}", "Error", "{} "], correct_answer: "{'A': 1, 'B': 2}", code_snippet: "letters = ['a', 'b']\nnums = [1, 2]\nnew_dict = {k.upper(): v for k, v in zip(letters, nums)}" },
+                { id: 132, topic: "Built-in Funcs", question: "The `print()` function automatically adds what character at the end of its output (by default)?", options: ["A semicolon (`;`)", "A space (` `)", "A newline character (`\n`)", "A null character (`\0`)"], correct_answer: "A newline character (`\n`)" },
+                { id: 133, topic: "Operators", question: "Which comparison operator checks for object *value* equality?", options: ["is", "===", "==", "equal"], correct_answer: "==" },
+                { id: 134, topic: "Intro & Syntax", question: "What is a reserved keyword?", options: ["A variable name starting with an underscore", "A special word that has a predefined meaning and cannot be used for variable names", "A function name from a built-in module", "Any word used in a docstring"], correct_answer: "A special word that has a predefined meaning and cannot be used for variable names" },
+                { id: 135, topic: "Variables", question: "When assigning a value to a variable, which symbol is used?", options: ["==", ":=", "=", "->"], correct_answer: "=", code_snippet: "my_var = 10" },
+                { id: 136, topic: "Conditions", question: "What is the primary flow control mechanism for selective execution of code blocks?", options: ["Loops", "Functions", "If statements", "Modules"], correct_answer: "If statements" },
+                { id: 137, topic: "Loops", question: "How do you typically exit an infinite `while` loop when a condition is met *inside* the loop body?", options: ["Use `pass`", "Use `return`", "Use `break`", "Change the loop condition retrospectively"], correct_answer: "Use `break`" },
+                { id: 138, topic: "Functions", question: "When a function is called, the provided values are called:", options: ["Parameters", "Locals", "Arguments", "Signatures"], correct_answer: "Arguments" },
+                { id: 139, topic: "Strings", question: "What is the output of `text.replace('a', 'o')`?", options: ["Hollo", "Hallo", "Hello", "Error"], correct_answer: "Hollo", code_snippet: "text = \"Hallo\"\nprint(text.replace('a', 'o'))" },
+                { id: 140, topic: "Lists", question: "How do you access the last element of a list, regardless of its length?", options: ["list[end]", "list[last]", "list[-1]", "list[len(list)]"], correct_answer: "list[-1]", code_snippet: "my_list = [1, 2, 3]\nprint(my_list[-1])" },
+                { id: 141, topic: "Tuples", question: "Are tuples generally faster than lists for iteration?", options: ["No, lists are always faster", "Yes, due to their immutable nature and fixed size", "No, their performance is identical", "Only for very small sequences"], correct_answer: "Yes, due to their immutable nature and fixed size" },
+                { id: 142, topic: "Sets", question: "Which set operation returns elements only in the *first* set, but not the second?", options: ["difference()", "union()", "intersection()", "symmetric_difference()"], correct_answer: "difference()", code_snippet: "s1 = {1, 2}\ns2 = {2, 3}\nprint(s1.difference(s2))" },
+                { id: 143, topic: "Dictionaries", question: "To remove an arbitrary key-value pair and return it, use:", options: ["del", "popitem()", "remove()", "discard()"], correct_answer: "popitem()", code_snippet: "d = {'a': 1, 'b': 2}\nprint(d.popitem())" },
+                { id: 144, topic: "Built-in Funcs", question: "Which function can be used to iterate over two or more iterables in parallel?", options: ["range()", "enumerate()", "map()", "zip()"], correct_answer: "zip()", code_snippet: "l1 = [1, 2]\nl2 = ['a', 'b']\nprint(list(zip(l1, l2)))" },
+                { id: 145, topic: "Operators", question: "What is the result of `10 // 3` (floor division)?", options: ["3.33", "3", "4", "1"], correct_answer: "3", code_snippet: "print(10 // 3)" },
+                { id: 146, topic: "Intro & Syntax", question: "What is the purpose of Python's garbage collector?", options: ["To optimize code speed", "To manage and reclaim unused memory", "To handle exceptions", "To package the application"], correct_answer: "To manage and reclaim unused memory" },
+                { id: 147, topic: "Variables", question: "What happens when you reassign a new value to an existing variable?", options: ["The old value is permanently deleted", "A new object is created, and the variable references it", "An error is raised", "The original object's type is changed"], correct_answer: "A new object is created, and the variable references it" },
+                { id: 148, topic: "Conditions", question: "What is a ternary operator (or conditional expression)?", options: ["An if-elif-else chain", "An operation involving three variables", "A single-line shorthand for a simple if-else statement", "An operator that compares three values"], correct_answer: "A single-line shorthand for a simple if-else statement", code_snippet: "result = 'Yes' if x > 10 else 'No'" },
+                { id: 149, topic: "Loops", question: "Which loop type is generally preferred when you know exactly how many times you need to iterate?", options: ["While loop", "Do-while loop", "For loop with `range()`", "Recursive loop"], correct_answer: "For loop with `range()`" },
+                { id: 150, topic: "Functions", question: "What is the difference between a parameter and an argument?", options: ["Parameters are placeholders in the definition, arguments are the values passed during the call", "They are synonyms and mean the same thing", "Arguments are always optional, parameters are mandatory", "Parameters are local, arguments are global"], correct_answer: "Parameters are placeholders in the definition, arguments are the values passed during the call" }
+            ],
+            // --- END DATA ---
+
+
+            // Utility function to format the code snippet HTML
+            formatCodeSnippet(code) {
+                if (!code) return '';
+                // Trim leading/trailing whitespace and remove common indentation
+                const lines = code.split('\n');
+                let minIndent = Infinity;
+                
+                // Find minimum non-empty line indentation
+                lines.forEach(line => {
+                    if (line.trim().length > 0) {
+                        const match = line.match(/^(\s*)/);
+                        if (match) {
+                            minIndent = Math.min(minIndent, match[0].length);
+                        }
+                    }
+                });
+
+                if (minIndent === Infinity) minIndent = 0;
+
+                const trimmedCode = lines.map(line => line.substring(minIndent)).join('\n').trim();
+
+                return `
+                    <div class="code-container mt-4 mb-6">
+                        <code class="block whitespace-pre-wrap">${trimmedCode}</code>
+                    </div>
+                `;
+            },
+
+            // Helper function to shuffle an array (Fisher-Yates)
+            shuffleArray(array) {
+                for (let i = array.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [array[i], array[j]] = [array[j], array[i]];
+                }
+                return array;
+            },
+
+            // Set the application mode and initialize it
+            setMode(mode) {
+                this.state.mode = mode;
+                
+                // Reset button styles
+                const quizBtn = document.getElementById('btn-quiz');
+                const flashcardBtn = document.getElementById('btn-flashcard');
+                const keyHint = document.getElementById('flashcard-keys-hint');
+                
+                // Clear all custom mode classes
+                quizBtn.classList.remove('btn-gradient', 'btn-secondary', 'text-white', 'text-gray-200');
+                flashcardBtn.classList.remove('btn-gradient', 'btn-secondary', 'text-white', 'text-gray-200');
+
+                if (mode === 'quiz') {
+                    quizBtn.classList.add('btn-gradient', 'text-white');
+                    flashcardBtn.classList.add('btn-secondary', 'text-gray-200');
+                    keyHint.classList.add('hidden');
+                    this.initQuiz();
+                } else if (mode === 'flashcard') {
+                    quizBtn.classList.add('btn-secondary', 'text-gray-200');
+                    flashcardBtn.classList.add('btn-gradient', 'text-white');
+                    keyHint.classList.remove('hidden');
+                    this.initFlashcard();
+                }
+            },
+
+            // --- QUIZ LOGIC ---
+            initQuiz() {
+                this.state.quiz.currentQuestionIndex = 0;
+                this.state.quiz.score = 0;
+                this.state.quiz.answered = false;
+                this.state.quiz.selectedAnswer = null;
+
+                // Select 30 random questions from the pool
+                const shuffledPool = this.shuffleArray([...this.questionPool]);
+                this.state.quiz.activeQuestions = shuffledPool.slice(0, 30);
+
+                // Shuffle options for each question to prevent memorizing position
+                this.state.quiz.activeQuestions.forEach(q => {
+                    q.options = this.shuffleArray(q.options);
+                });
+
+                this.renderQuiz();
+            },
+
+            selectAnswer(option) {
+                if (this.state.quiz.answered) return;
+                this.state.quiz.selectedAnswer = option;
+
+                // Visually update selection
+                const options = document.querySelectorAll('.quiz-option');
+                options.forEach(opt => opt.classList.remove('selected'));
+                // Use a simplified ID for lookup
+                const safeOptionId = option.replace(/[^a-zA-Z0-9]/g, '-');
+                const selectedEl = document.getElementById(`option-${safeOptionId}`);
+                if (selectedEl) {
+                    selectedEl.classList.add('selected');
+                }
+
+                // Enable check button
+                document.getElementById('btn-check-answer').disabled = false;
+            },
+
+            checkAnswer() {
+                if (this.state.quiz.answered || this.state.quiz.selectedAnswer === null) return;
+                this.state.quiz.answered = true;
+                
+                const currentQ = this.state.quiz.activeQuestions[this.state.quiz.currentQuestionIndex];
+                
+                // Use simplified IDs for DOM lookup
+                const selectedEl = document.getElementById(`option-${this.state.quiz.selectedAnswer.replace(/[^a-zA-Z0-9]/g, '-')}`);
+                const correctEl = document.getElementById(`option-${currentQ.correct_answer.replace(/[^a-zA-Z0-9]/g, '-')}`);
+
+                // Mark all options as disabled and highlight correct/incorrect
+                document.querySelectorAll('.quiz-option').forEach(opt => opt.setAttribute('onclick', ''));
+
+                if (this.state.quiz.selectedAnswer === currentQ.correct_answer) {
+                    this.state.quiz.score++;
+                    if (selectedEl) selectedEl.classList.add('correct');
+                } else {
+                    if (selectedEl) {
+                        selectedEl.classList.add('incorrect');
+                        selectedEl.classList.remove('selected');
+                        // ADD: Shake the incorrect element for visual feedback
+                        selectedEl.classList.add('shake');
+                        setTimeout(() => selectedEl.classList.remove('shake'), 500);
+                    }
+                    if (correctEl) correctEl.classList.add('correct'); // Highlight the correct answer too
+                }
+
+                // Update buttons
+                document.getElementById('btn-check-answer').classList.add('hidden');
+                document.getElementById('btn-next-question').classList.remove('hidden');
+            },
+
+            nextQuizQuestion() {
+                this.state.quiz.currentQuestionIndex++;
+                this.state.quiz.answered = false;
+                this.state.quiz.selectedAnswer = null;
+
+                if (this.state.quiz.currentQuestionIndex < this.state.quiz.activeQuestions.length) {
+                    this.renderQuiz();
+                } else {
+                    this.renderQuizResults();
+                }
+            },
+
+            renderQuiz() {
+                const q = this.state.quiz.activeQuestions[this.state.quiz.currentQuestionIndex];
+                const total = this.state.quiz.activeQuestions.length;
+                const index = this.state.quiz.currentQuestionIndex + 1;
+
+                const optionsHtml = q.options.map(option => {
+                    // Create a safe, unique ID for each option button
+                    const safeId = option.replace(/[^a-zA-Z0-9]/g, '-');
+                    return `
+                        <button 
+                            id="option-${safeId}"
+                            onclick="App.selectAnswer('${option.replace(/'/g, "\\'")}')"
+                            class="quiz-option text-left w-full p-4 mb-3 border-2 border-[#4a5d7c] rounded-xl text-lg text-gray-200 bg-[#3b4d63] hover:bg-[#4a5d7c] transition duration-150 focus:outline-none focus:ring-4 focus:ring-[#4aa2e8] focus:ring-opacity-50"
+                        >
+                            ${option}
+                        </button>
+                    `;
+                }).join('');
+
+                const codeHtml = this.formatCodeSnippet(q.code_snippet);
+
+                const html = `
+                    <div class="text-center mb-8">
+                        <span class="text-xl font-bold text-[#4aa2e8]">Question ${index} of ${total}</span>
+                        <!-- Refined Progress Bar -->
+                        <div class="w-full bg-[#3b4d63] rounded-full h-2 mt-3 overflow-hidden shadow-inner">
+                            <div class="h-full rounded-full transition-all duration-500 ease-out bg-gradient-to-r from-[#4aa2e8] to-[#00bcd4] shadow-lg" style="width: ${(index / total) * 100}%"></div>
+                        </div>
+                    </div>
+                    <div class="p-8 bg-[#2c394b] rounded-2xl shadow-xl border border-[#4a5d7c]">
+                        <h2 class="text-xl font-semibold text-gray-400 mb-2">Topic: ${q.topic}</h2>
+                        <p class="text-3xl font-bold text-white mb-4">${q.question}</p>
+                        
+                        <!-- Code Snippet Display for Quiz -->
+                        ${codeHtml}
+                        
+                        <div id="options-container">
+                            ${optionsHtml}
+                        </div>
+                    </div>
+                    <div class="mt-10 flex flex-wrap justify-center space-x-4 space-y-4 sm:space-y-0 sm:space-x-4">
+                        <button onclick="App.initQuiz()" class="px-6 py-3 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl shadow-md transition duration-200">
+                            Restart Quiz
+                        </button>
+                        <button onclick="App.checkAnswer()" id="btn-check-answer" class="px-8 py-3 font-bold rounded-xl shadow-md transition duration-200 btn-gradient text-white disabled:opacity-50" disabled>
+                            Check Answer
+                        </button>
+                        <button onclick="App.nextQuizQuestion()" id="btn-next-question" class="px-8 py-3 font-bold rounded-xl shadow-md transition duration-200 btn-gradient text-white hidden">
+                            Next Question &rarr;
+                        </button>
+                    </div>
+                `;
+
+                document.getElementById('content-area').innerHTML = html;
+            },
+
+            renderQuizResults() {
+                const total = this.state.quiz.activeQuestions.length;
+                const score = this.state.quiz.score;
+                const percentage = ((score / total) * 100).toFixed(0);
+
+                let message = "";
+                let colorClass = "";
+                if (percentage >= 90) {
+                    message = "Mastery Achieved! Excellent knowledge of Python fundamentals.";
+                    colorClass = "text-green-400";
+                } else if (percentage >= 70) {
+                    message = "Great Job! Solid understanding, keep practicing those weak spots.";
+                    colorClass = "text-yellow-400";
+                } else {
+                    message = "Good Start. Focus on reviewing the core concepts with the Flashcard mode.";
+                    colorClass = "text-red-400";
+                }
+
+                const html = `
+                    <div class="text-center p-10 bg-[#2c394b] rounded-2xl shadow-xl border border-[#4a5d7c]">
+                        <h2 class="text-4xl font-extrabold text-white mb-4">Quiz Complete! 🎉</h2>
+                        <p class="text-2xl ${colorClass} mb-6">${message}</p>
+                        <div class="text-7xl font-black ${colorClass} mb-8">${percentage}%</div>
+                        <p class="text-3xl font-bold text-gray-300 mb-8">${score} / ${total} Correct</p>
+                        <div class="flex flex-col sm:flex-row justify-center space-y-4 sm:space-y-0 sm:space-x-4">
+                            <button onclick="App.initQuiz()" class="px-8 py-3 font-bold rounded-xl shadow-md transition duration-200 btn-gradient text-white">
+                                Start New Quiz
+                            </button>
+                            <button onclick="App.setMode('flashcard')" class="px-8 py-3 font-bold rounded-xl shadow-md transition duration-200 btn-secondary">
+                                Review Flashcards
+                            </button>
+                        </div>
+                    </div>
+                `;
+                document.getElementById('content-area').innerHTML = html;
+            },
+
+            // --- FLASHCARD LOGIC ---
+            setFlashcardTopic(topic) {
+                this.state.flashcard.selectedTopic = topic;
+                this.initFlashcard(true); // Re-initialize with filtering, keep index if possible
+            },
+
+            initFlashcard(keepIndex = false) {
+                let activeCards = this.state.flashcard.allCards;
+
+                const selectedTopic = this.state.flashcard.selectedTopic;
+                if (selectedTopic !== 'All Topics') {
+                    activeCards = activeCards.filter(card => card.topic === selectedTopic);
+                }
+
+                this.state.flashcard.flashcards = activeCards;
+                
+                if (activeCards.length === 0 || !keepIndex || this.state.flashcard.currentCardIndex >= this.state.flashcard.flashcards.length) {
+                    this.state.flashcard.currentCardIndex = 0;
+                }
+                
+                this.state.flashcard.isFlipped = false;
+                this.renderFlashcard();
+            },
+
+            flipCard() {
+                if (this.state.flashcard.flashcards.length === 0) return;
+                this.state.flashcard.isFlipped = !this.state.flashcard.isFlipped;
+                const cardEl = document.getElementById('flashcard-card');
+                const flipBtn = document.getElementById('btn-flip');
+
+                if (cardEl) {
+                    // Force a re-render/re-check of the classes by the browser
+                    if (this.state.flashcard.isFlipped) {
+                        cardEl.classList.add('flipped');
+                        if (flipBtn) flipBtn.textContent = 'Show Question';
+                    } else {
+                        cardEl.classList.remove('flipped');
+                        if (flipBtn) flipBtn.textContent = 'Show Answer';
+                    }
+                }
+            },
+
+            nextFlashcard() {
+                if (this.state.flashcard.flashcards.length === 0) return;
+                this.state.flashcard.currentCardIndex = (this.state.flashcard.currentCardIndex + 1) % this.state.flashcard.flashcards.length;
+                this.state.flashcard.isFlipped = false;
+                this.renderFlashcard();
+            },
+            
+            prevFlashcard() {
+                if (this.state.flashcard.flashcards.length === 0) return;
+                let newIndex = this.state.flashcard.currentCardIndex - 1;
+                if (newIndex < 0) {
+                    newIndex = this.state.flashcard.flashcards.length - 1;
+                }
+                this.state.flashcard.currentCardIndex = newIndex;
+                this.state.flashcard.isFlipped = false;
+                this.renderFlashcard();
+            },
+
+            renderFlashcard() {
+                const total = this.state.flashcard.flashcards.length;
+
+                // Generate topic options for the dropdown
+                const topicOptions = this.uniqueTopics.map(topic => `
+                    <option value="${topic}" ${topic === this.state.flashcard.selectedTopic ? 'selected' : ''}>
+                        ${topic} (${topic === 'All Topics' ? this.questionPool.length : this.questionPool.filter(q => q.topic === topic).length})
+                    </option>
+                `).join('');
+
+                if (total === 0) {
+                    const html = `
+                        <div class="flex flex-col md:flex-row justify-between items-center mb-6 space-y-4 md:space-y-0">
+                            <!-- Topic Selector -->
+                            <label for="topic-select" class="text-gray-400 font-semibold text-lg">Filter by Topic:</label>
+                            <select onchange="App.setFlashcardTopic(this.value)" id="topic-select" 
+                                class="p-3 border border-[#4a5d7c] bg-[#3b4d63] text-white rounded-xl focus:ring-[#4aa2e8] focus:border-[#4aa2e8] w-full md:w-auto text-lg">
+                                ${topicOptions}
+                            </select>
+                        </div>
+                        <div class="text-center p-10 bg-[#2c394b] rounded-2xl shadow-xl border border-[#4a5d7c] text-gray-300">
+                            <p class="text-2xl font-semibold">No flashcards found for the topic: <strong>${this.state.flashcard.selectedTopic}</strong>.</p>
+                            <p class="text-md mt-4">Please select 'All Topics' or another filter.</p>
+                        </div>
+                    `;
+                    document.getElementById('content-area').innerHTML = html;
+                    return;
+                }
+
+
+                const card = this.state.flashcard.flashcards[this.state.flashcard.currentCardIndex];
+                const index = this.state.flashcard.currentCardIndex + 1;
+
+                const flippedClass = this.state.flashcard.isFlipped ? 'flipped' : '';
+                const flipButtonText = this.state.flashcard.isFlipped ? 'Show Question' : 'Show Answer';
+                
+                const codeHtml = this.formatCodeSnippet(card.code_snippet);
+
+                const html = `
+                    <div class="flex flex-col md:flex-row justify-between items-center mb-8 space-y-4 md:space-y-0">
+                        <!-- Topic Selector -->
+                        <label for="topic-select" class="text-gray-400 font-semibold text-lg">Filter by Topic:</label>
+                        <select onchange="App.setFlashcardTopic(this.value)" id="topic-select" 
+                            class="p-3 border border-[#4a5d7c] bg-[#3b4d63] text-white rounded-xl focus:ring-[#4aa2e8] focus:border-[#4aa2e8] w-full md:w-auto text-lg">
+                            ${topicOptions}
+                        </select>
+                    </div>
+
+                    <div class="text-center mb-8">
+                        <span class="text-xl font-bold text-[#4aa2e8]">Card ${index} of ${total} (${this.state.flashcard.selectedTopic})</span>
+                        <!-- Refined Progress Bar -->
+                        <div class="w-full bg-[#3b4d63] rounded-full h-2 mt-3 overflow-hidden shadow-inner">
+                            <div class="h-full rounded-full transition-all duration-500 ease-out bg-gradient-to-r from-[#4aa2e8] to-[#00bcd4] shadow-lg" style="width: ${(index / total) * 100}%"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="flashcard-container w-full max-w-xl mx-auto">
+                        <div id="flashcard-card" onclick="App.flipCard()" class="flashcard ${flippedClass} cursor-pointer">
+                            <!-- Front of the card (Question) -->
+                            <div class="flashcard-front">
+                                <span class="text-sm font-semibold text-[#4aa2e8] mb-4 uppercase tracking-widest">Topic: ${card.topic}</span>
+                                <h2 class="text-3xl md:text-4xl font-extrabold leading-snug">${card.question}</h2>
+                                
+                                <!-- Code Snippet Display for Flashcard -->
+                                ${codeHtml}
+
+                                <p class="text-gray-500 mt-6 text-md">Click the card or press Space to flip</p>
+                            </div>
+
+                            <!-- Back of the card (Answer) -->
+                            <div class="flashcard-back">
+                                <span class="text-sm font-semibold mb-4 uppercase tracking-widest text-[#1a1a2e]">Correct Answer</span>
+                                <p class="text-4xl md:text-5xl font-black mb-6 text-[#1a1a2e]">${card.correct_answer}</p>
+                                <hr class="w-1/4 border-[#1a1a2e] opacity-30 my-3">
+                                <div class="text-md text-center px-4 pt-2 font-medium text-[#1a1a2e] opacity-80">
+                                    Related Options: ${card.options.join(' | ')}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-10 flex flex-col sm:flex-row justify-center space-y-4 sm:space-y-0 sm:space-x-4">
+                        <button onclick="App.prevFlashcard()" class="px-6 py-3 font-bold rounded-xl shadow-md transition duration-200 btn-secondary">
+                            &larr; Previous Card (←)
+                        </button>
+                        <button onclick="App.flipCard()" id="btn-flip" class="px-6 py-3 font-bold rounded-xl shadow-md transition duration-200 btn-gradient text-white">
+                            ${flipButtonText} (Space)
+                        </button>
+                        <button onclick="App.nextFlashcard()" class="px-6 py-3 font-bold rounded-xl shadow-md transition duration-200 btn-gradient text-white">
+                            Next Card (&rarr;)
+                        </button>
+                    </div>
+                `;
+
+                document.getElementById('content-area').innerHTML = html;
+            }
+        };
+
+        // --- GLOBAL KEYDOWN HANDLER ---
+        const handleGlobalKeydown = (event) => {
+            // Only respond to key events in Flashcard mode
+            if (App.state.mode !== 'flashcard') return;
+
+            if (event.key === 'ArrowRight') {
+                event.preventDefault(); // Prevent accidental scrolling
+                App.nextFlashcard();
+            } else if (event.key === 'ArrowLeft') {
+                event.preventDefault();
+                App.prevFlashcard();
+            } else if (event.key === ' ') {
+                event.preventDefault(); // Prevent spacebar from scrolling the page
+                App.flipCard();
+            }
+        };
+
+
+        // Initialize on load
+        document.addEventListener('DOMContentLoaded', () => {
+             // Attach the keydown listener globally
+             window.addEventListener('keydown', handleGlobalKeydown);
+
+             // 1. Initialize the full flashcard data and topics once (shuffled)
+             App.state.flashcard.allCards = App.shuffleArray([...App.questionPool]);
+             
+             // 2. Extract unique topics for filtering
+             const allTopics = App.state.flashcard.allCards.map(q => q.topic);
+             // Ensure it includes 'All Topics' and is sorted alphabetically
+             App.uniqueTopics = ['All Topics', ...new Set(allTopics)].sort();
+             
+             // Default to Quiz mode
+             App.setMode('quiz');
+        });
+    </script>
+</body>
+</html>
